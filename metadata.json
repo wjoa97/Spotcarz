@@ -1,0 +1,6 @@
+{
+  "name": "Spotcarz",
+  "description": "Plataforma global de car spotting con identificación IA, censura automática de matrículas y rostros, mapa mundial interactivo, galería multi-foto/video y red de amigos.",
+  "requestFramePermissions": ["camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public spotter profile without any PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-z0-9_]+$" },
+        "photoURL": { "type": "string", "maxLength": 600 },
+        "bio": { "type": "string", "maxLength": 200 },
+        "homeCity": { "type": "string", "maxLength": 80 },
+        "spotCount": { "type": "number" },
+        "isPublic": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "handle", "spotCount", "isPublic", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account data and PII isolated strictly to the owner.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "themePreference": { "type": "string", "enum": ["light", "dark"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "themePreference", "updatedAt"]
+    },
+    "Spot": {
+      "title": "Spot",
+      "description": "A car-spotting sighting record with specs, rarity, coordinates, and cover media metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "ownerHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "ownerPhotoURL": { "type": "string", "maxLength": 600 },
+        "visibility": { "type": "string", "enum": ["public", "friends", "private"] },
+        "make": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "trim": { "type": "string", "maxLength": 80 },
+        "year": { "type": "number" },
+        "generation": { "type": "string", "maxLength": 60 },
+        "color": { "type": "string", "maxLength": 50 },
+        "bodyStyle": { "type": "string", "maxLength": 40 },
+        "rarityTier": { "type": "string", "enum": ["Hypercar", "Limited", "Exotic", "GT", "Classic", "Rare", "Common"] },
+        "engine": { "type": "string", "maxLength": 120 },
+        "horsepower": { "type": "string", "maxLength": 40 },
+        "torque": { "type": "string", "maxLength": 40 },
+        "zeroToHundred": { "type": "string", "maxLength": 30 },
+        "topSpeed": { "type": "string", "maxLength": 40 },
+        "transmission": { "type": "string", "maxLength": 60 },
+        "drivetrain": { "type": "string", "maxLength": 40 },
+        "weight": { "type": "string", "maxLength": 40 },
+        "countryOfOrigin": { "type": "string", "maxLength": 60 },
+        "productionTotalWorld": { "type": "string", "maxLength": 100 },
+        "estimatedInCountry": { "type": "string", "maxLength": 100 },
+        "rarityNotes": { "type": "string", "maxLength": 450 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "aiIdentified": { "type": "boolean" },
+        "spottedAt": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "dateMode": { "type": "string", "enum": ["auto", "manual"] },
+        "locationName": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 80 },
+        "countryCode": { "type": "string", "maxLength": 8 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "coverMediaUrl": { "type": "string", "maxLength": 600 },
+        "coverMediaType": { "type": "string", "enum": ["image", "video"] },
+        "mediaCount": { "type": "number" },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerName",
+        "ownerHandle",
+        "visibility",
+        "make",
+        "model",
+        "year",
+        "rarityTier",
+        "spottedAt",
+        "dateMode",
+        "locationName",
+        "lat",
+        "lng",
+        "coverMediaUrl",
+        "coverMediaType",
+        "mediaCount",
+        "likesCount",
+        "commentsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SpotMedia": {
+      "title": "SpotMedia",
+      "description": "Individual photo or video item linked to a spot, with normalized privacy redaction boxes.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "spotId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["image", "video"] },
+        "url": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "originalUrl": { "type": "string", "maxLength": 600 },
+        "mimeType": { "type": "string", "maxLength": 80 },
+        "caption": { "type": "string", "maxLength": 200 },
+        "order": { "type": "number" },
+        "censorStyle": { "type": "string", "enum": ["blur", "pixelate", "black"] },
+        "redactions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "spotId", "ownerId", "type", "url", "order", "censorStyle", "redactions", "createdAt"]
+    },
+    "SpotLike": {
+      "title": "SpotLike",
+      "description": "User like record on a spot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "spotId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "spotId", "createdAt"]
+    },
+    "SpotComment": {
+      "title": "SpotComment",
+      "description": "Comment on a spot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "spotId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "authorPhotoURL": { "type": "string", "maxLength": 600 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "spotId", "authorId", "authorName", "authorHandle", "text", "createdAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Pending, accepted, or rejected friend request between two spotters.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "fromHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "fromPhotoURL": { "type": "string", "maxLength": 600 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "toHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fromUid", "fromName", "fromHandle", "toUid", "toName", "toHandle", "status", "createdAt", "updatedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Confirmed bidirectional friendship with deterministic sorted document ID.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userA": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userB": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "users": { "type": "array" },
+        "userAName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "userAHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "userAPhotoURL": { "type": "string", "maxLength": 600 },
+        "userBName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "userBHandle": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "userBPhotoURL": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userA", "userB", "users", "userAName", "userAHandle", "userBName", "userBHandle", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users_public/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public spotter profiles with zero PII."
+    },
+    "/users_private/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Strictly private user account PII (email, theme preference)."
+    },
+    "/spots/{spotId}": {
+      "schema": { "$ref": "#/entities/Spot" },
+      "description": "Global car-spotting records with specs, rarity, coordinates, and cover media metadata."
+    },
+    "/spots/{spotId}/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/SpotMedia" },
+      "description": "Individual photos and videos attached to a spot, plus normalized AI privacy redactions."
+    },
+    "/spots/{spotId}/likes/{userId}": {
+      "schema": { "$ref": "#/entities/SpotLike" },
+      "description": "Per-user likes on a spot."
+    },
+    "/spots/{spotId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/SpotComment" },
+      "description": "User comments on a spot."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend requests between spotters."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Confirmed friendships between spotters."
+    }
+  }
+}

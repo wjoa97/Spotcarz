@@ -1,0 +1,112 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Archivo', system-ui, -apple-system, sans-serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    font-family: var(--font-body);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono-data {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dark body {
+    letter-spacing: 0.005em;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Smooth custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(113, 113, 122, 0.35);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(113, 113, 122, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Keep Leaflet layers beneath fixed app navigation & modals */
+.leaflet-container {
+  z-index: 0;
+  font-family: var(--font-body);
+  background: #0d0f14;
+}
+html.dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(90%) contrast(94%) saturate(65%);
+}
+.leaflet-control-attribution {
+  font-size: 9px !important;
+  background: rgba(9, 10, 13, 0.65) !important;
+  color: rgba(244, 245, 247, 0.6) !important;
+}
+.leaflet-control-attribution a {
+  color: rgba(244, 245, 247, 0.78) !important;
+}
+.leaflet-control-zoom a {
+  background: rgba(18, 20, 26, 0.92) !important;
+  color: #f4f5f7 !important;
+  border-color: rgba(63, 63, 70, 0.6) !important;
+}
+.leaflet-control-zoom a:hover {
+  background: #27272a !important;
+}
+html:not(.dark) .leaflet-container {
+  background: #f4f5f7;
+}
+html:not(.dark) .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.75) !important;
+  color: #52525b !important;
+}
+html:not(.dark) .leaflet-control-attribution a {
+  color: #18181b !important;
+}
+html:not(.dark) .leaflet-control-zoom a {
+  background: rgba(255, 255, 255, 0.95) !important;
+  color: #18181b !important;
+  border-color: #e4e4e7 !important;
+}

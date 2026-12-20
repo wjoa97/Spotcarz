@@ -1,0 +1,415 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Primitives & Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function friendshipDocId(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+
+    function isFriend(otherUid) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/friendships/$(friendshipDocId(request.auth.uid, otherUid)));
+    }
+
+    function canReadSpotData(data) {
+      return isSignedIn() && (
+        data.visibility == 'public' ||
+        data.ownerId == request.auth.uid ||
+        (data.visibility == 'friends' && isFriend(data.ownerId))
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints
+    // -------------------------------------------------------------------------
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'handle', 'spotCount', 'isPublic', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'handle', 'photoURL', 'bio', 'homeCity', 'spotCount', 'isPublic', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60
+        && data.handle is string && data.handle.size() >= 2 && data.handle.size() <= 32 && data.handle.matches('^[a-z0-9_]+$')
+        && isOptString(data, 'photoURL', 600)
+        && isOptString(data, 'bio', 200)
+        && isOptString(data, 'homeCity', 80)
+        && data.spotCount is number && data.spotCount >= 0 && data.spotCount <= 100000
+        && data.isPublic is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'themePreference', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'themePreference', 'updatedAt'])
+        && data.uid is string && data.uid == userId && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.themePreference in ['light', 'dark']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSpot(data) {
+      return data.keys().hasAll([
+        'id', 'ownerId', 'ownerName', 'ownerHandle', 'visibility',
+        'make', 'model', 'year', 'rarityTier',
+        'spottedAt', 'dateMode', 'locationName', 'lat', 'lng',
+        'coverMediaUrl', 'coverMediaType', 'mediaCount',
+        'likesCount', 'commentsCount', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id', 'ownerId', 'ownerName', 'ownerHandle', 'ownerPhotoURL', 'visibility',
+        'make', 'model', 'trim', 'year', 'generation', 'color', 'bodyStyle', 'rarityTier',
+        'engine', 'horsepower', 'torque', 'zeroToHundred', 'topSpeed',
+        'transmission', 'drivetrain', 'weight', 'countryOfOrigin',
+        'productionTotalWorld', 'estimatedInCountry', 'rarityNotes', 'notes',
+        'aiIdentified', 'spottedAt', 'dateMode',
+        'locationName', 'city', 'country', 'countryCode', 'lat', 'lng',
+        'coverMediaUrl', 'coverMediaType', 'mediaCount',
+        'likesCount', 'commentsCount', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.ownerId)
+      && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+      && data.ownerHandle is string && data.ownerHandle.size() >= 1 && data.ownerHandle.size() <= 32
+      && isOptString(data, 'ownerPhotoURL', 600)
+      && data.visibility in ['public', 'friends', 'private']
+      && data.make is string && data.make.size() >= 1 && data.make.size() <= 60
+      && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+      && isOptString(data, 'trim', 80)
+      && data.year is number && data.year >= 1886 && data.year <= 2035
+      && isOptString(data, 'generation', 60)
+      && isOptString(data, 'color', 50)
+      && isOptString(data, 'bodyStyle', 40)
+      && data.rarityTier in ['Hypercar', 'Limited', 'Exotic', 'GT', 'Classic', 'Rare', 'Common']
+      && isOptString(data, 'engine', 120)
+      && isOptString(data, 'horsepower', 40)
+      && isOptString(data, 'torque', 40)
+      && isOptString(data, 'zeroToHundred', 30)
+      && isOptString(data, 'topSpeed', 40)
+      && isOptString(data, 'transmission', 60)
+      && isOptString(data, 'drivetrain', 40)
+      && isOptString(data, 'weight', 40)
+      && isOptString(data, 'countryOfOrigin', 60)
+      && isOptString(data, 'productionTotalWorld', 100)
+      && isOptString(data, 'estimatedInCountry', 100)
+      && isOptString(data, 'rarityNotes', 450)
+      && isOptString(data, 'notes', 500)
+      && (!('aiIdentified' in data) || data.aiIdentified is bool)
+      && data.spottedAt is string && data.spottedAt.size() >= 4 && data.spottedAt.size() <= 40
+      && data.dateMode in ['auto', 'manual']
+      && data.locationName is string && data.locationName.size() <= 160
+      && isOptString(data, 'city', 80)
+      && isOptString(data, 'country', 80)
+      && isOptString(data, 'countryCode', 8)
+      && data.lat is number && data.lat >= -90 && data.lat <= 90
+      && data.lng is number && data.lng >= -180 && data.lng <= 180
+      && data.coverMediaUrl is string && data.coverMediaUrl.size() <= 600
+      && data.coverMediaType in ['image', 'video']
+      && data.mediaCount is number && data.mediaCount >= 1 && data.mediaCount <= 25
+      && data.likesCount is number && data.likesCount >= 0
+      && data.commentsCount is number && data.commentsCount >= 0
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSpotMedia(data, spotId, mediaId) {
+      return data.keys().hasAll(['id', 'spotId', 'ownerId', 'type', 'url', 'order', 'censorStyle', 'redactions', 'createdAt'])
+        && data.keys().hasOnly(['id', 'spotId', 'ownerId', 'type', 'url', 'originalUrl', 'mimeType', 'caption', 'order', 'censorStyle', 'redactions', 'createdAt'])
+        && data.id is string && data.id == mediaId && isValidId(data.id)
+        && data.spotId is string && data.spotId == spotId && isValidId(data.spotId)
+        && isValidId(data.ownerId)
+        && data.type in ['image', 'video']
+        && data.url is string && data.url.size() >= 1 && data.url.size() <= 600
+        && isOptString(data, 'originalUrl', 600)
+        && isOptString(data, 'mimeType', 80)
+        && isOptString(data, 'caption', 200)
+        && data.order is number && data.order >= 0 && data.order <= 50
+        && data.censorStyle in ['blur', 'pixelate', 'black']
+        && data.redactions is list && data.redactions.size() <= 40
+        && (data.redactions.size() == 0 || data.redactions[0] is map)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLike(data, spotId, userId) {
+      return data.keys().hasAll(['userId', 'spotId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'spotId', 'createdAt'])
+        && data.userId is string && data.userId == userId && isValidId(data.userId)
+        && data.spotId is string && data.spotId == spotId && isValidId(data.spotId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidComment(data, spotId, commentId) {
+      return data.keys().hasAll(['id', 'spotId', 'authorId', 'authorName', 'authorHandle', 'text', 'createdAt'])
+        && data.keys().hasOnly(['id', 'spotId', 'authorId', 'authorName', 'authorHandle', 'authorPhotoURL', 'text', 'createdAt'])
+        && data.id is string && data.id == commentId && isValidId(data.id)
+        && data.spotId is string && data.spotId == spotId && isValidId(data.spotId)
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+        && data.authorHandle is string && data.authorHandle.size() >= 1 && data.authorHandle.size() <= 32
+        && isOptString(data, 'authorPhotoURL', 600)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidFriendRequest(data, requestId) {
+      return data.keys().hasAll(['id', 'fromUid', 'fromName', 'fromHandle', 'toUid', 'toName', 'toHandle', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'fromUid', 'fromName', 'fromHandle', 'fromPhotoURL', 'toUid', 'toName', 'toHandle', 'status', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == requestId && isValidId(data.id)
+        && isValidId(data.fromUid) && isValidId(data.toUid) && data.fromUid != data.toUid
+        && data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80
+        && data.fromHandle is string && data.fromHandle.size() >= 1 && data.fromHandle.size() <= 32
+        && isOptString(data, 'fromPhotoURL', 600)
+        && data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 80
+        && data.toHandle is string && data.toHandle.size() >= 1 && data.toHandle.size() <= 32
+        && data.status in ['pending', 'accepted', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendship(data, friendshipId) {
+      return data.keys().hasAll(['id', 'userA', 'userB', 'users', 'userAName', 'userAHandle', 'userBName', 'userBHandle', 'createdAt'])
+        && data.keys().hasOnly(['id', 'userA', 'userB', 'users', 'userAName', 'userAHandle', 'userAPhotoURL', 'userBName', 'userBHandle', 'userBPhotoURL', 'createdAt'])
+        && data.id is string && data.id == friendshipId && isValidId(data.id)
+        && isValidId(data.userA) && isValidId(data.userB)
+        && data.userA < data.userB
+        && data.id == data.userA + '_' + data.userB
+        && data.users is list && data.users.size() == 2
+        && data.users[0] is string && data.users[1] is string
+        && data.users[0] == data.userA && data.users[1] == data.userB
+        && data.userAName is string && data.userAName.size() >= 1 && data.userAName.size() <= 80
+        && data.userAHandle is string && data.userAHandle.size() >= 1 && data.userAHandle.size() <= 32
+        && isOptString(data, 'userAPhotoURL', 600)
+        && data.userBName is string && data.userBName.size() >= 1 && data.userBName.size() <= 80
+        && data.userBHandle is string && data.userBHandle.size() >= 1 && data.userBHandle.size() <= 32
+        && isOptString(data, 'userBPhotoURL', 600)
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // /users_public/{userId} — No PII
+    // -------------------------------------------------------------------------
+    match /users_public/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.isPublic == true;
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().spotCount == 0
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidUserPublic(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'handle', 'photoURL', 'bio', 'homeCity', 'spotCount', 'isPublic', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /users_private/{userId} — Strict PII Isolation
+    // -------------------------------------------------------------------------
+    match /users_private/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidUserPrivate(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidUserPrivate(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'themePreference', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // /spots/{spotId}
+    // -------------------------------------------------------------------------
+    match /spots/{spotId} {
+      allow get: if isValidId(spotId) && canReadSpotData(existing());
+      allow list: if isSignedIn() && (
+        resource.data.visibility == 'public' ||
+        resource.data.ownerId == request.auth.uid ||
+        resource.data.visibility == 'friends' && isFriend(resource.data.ownerId)
+      );
+      allow create: if isVerified() && isValidId(spotId)
+        && isValidSpot(incoming())
+        && incoming().id == spotId
+        && incoming().ownerId == request.auth.uid
+        && incoming().likesCount == 0
+        && incoming().commentsCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(spotId)
+        && isValidSpot(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner edits spot metadata/specs/location/visibility/cover
+          (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'ownerName', 'ownerHandle', 'ownerPhotoURL', 'visibility',
+              'make', 'model', 'trim', 'year', 'generation', 'color', 'bodyStyle', 'rarityTier',
+              'engine', 'horsepower', 'torque', 'zeroToHundred', 'topSpeed',
+              'transmission', 'drivetrain', 'weight', 'countryOfOrigin',
+              'productionTotalWorld', 'estimatedInCountry', 'rarityNotes', 'notes',
+              'aiIdentified', 'spottedAt', 'dateMode',
+              'locationName', 'city', 'country', 'countryCode', 'lat', 'lng',
+              'coverMediaUrl', 'coverMediaType', 'mediaCount', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Authenticated user toggles like counter atomically
+          (
+            canReadSpotData(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)
+          ) ||
+          // Action 3: Authenticated user updates comment counter atomically
+          (
+            canReadSpotData(existing()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+            (incoming().commentsCount == existing().commentsCount + 1 || incoming().commentsCount == existing().commentsCount - 1)
+          )
+        );
+      allow delete: if isVerified() && isValidId(spotId) && existing().ownerId == request.auth.uid;
+
+      // Subcollection: /spots/{spotId}/media/{mediaId}
+      match /media/{mediaId} {
+        allow get: if isValidId(spotId) && isValidId(mediaId)
+          && exists(/databases/$(database)/documents/spots/$(spotId))
+          && canReadSpotData(get(/databases/$(database)/documents/spots/$(spotId)).data);
+        allow list: if isSignedIn()
+          && exists(/databases/$(database)/documents/spots/$(spotId))
+          && canReadSpotData(get(/databases/$(database)/documents/spots/$(spotId)).data);
+        allow create: if isVerified() && isValidId(spotId) && isValidId(mediaId)
+          && isValidSpotMedia(incoming(), spotId, mediaId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/spots/$(spotId))
+          && get(/databases/$(database)/documents/spots/$(spotId)).data.ownerId == request.auth.uid;
+        allow update: if isVerified() && isValidId(spotId) && isValidId(mediaId)
+          && isValidSpotMedia(incoming(), spotId, mediaId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().spotId == existing().spotId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['url', 'caption', 'order', 'censorStyle', 'redactions']);
+        allow delete: if isVerified() && isValidId(spotId) && isValidId(mediaId)
+          && existing().ownerId == request.auth.uid;
+      }
+
+      // Subcollection: /spots/{spotId}/likes/{userId}
+      match /likes/{userId} {
+        allow get: if isValidId(spotId) && isValidId(userId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isVerified() && isValidId(spotId) && isValidId(userId)
+          && isOwner(userId)
+          && isValidLike(incoming(), spotId, userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/spots/$(spotId))
+          && canReadSpotData(get(/databases/$(database)/documents/spots/$(spotId)).data);
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(spotId) && isValidId(userId) && isOwner(userId);
+      }
+
+      // Subcollection: /spots/{spotId}/comments/{commentId}
+      match /comments/{commentId} {
+        allow get: if isValidId(spotId) && isValidId(commentId)
+          && exists(/databases/$(database)/documents/spots/$(spotId))
+          && canReadSpotData(get(/databases/$(database)/documents/spots/$(spotId)).data);
+        allow list: if isSignedIn()
+          && exists(/databases/$(database)/documents/spots/$(spotId))
+          && canReadSpotData(get(/databases/$(database)/documents/spots/$(spotId)).data);
+        allow create: if isVerified() && isValidId(spotId) && isValidId(commentId)
+          && isValidComment(incoming(), spotId, commentId)
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/spots/$(spotId))
+          && canReadSpotData(get(/databases/$(database)/documents/spots/$(spotId)).data);
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(spotId) && isValidId(commentId)
+          && (existing().authorId == request.auth.uid || get(/databases/$(database)/documents/spots/$(spotId)).data.ownerId == request.auth.uid);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // /friendRequests/{requestId}
+    // -------------------------------------------------------------------------
+    match /friendRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(requestId)
+        && isValidFriendRequest(incoming(), requestId)
+        && incoming().fromUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(requestId)
+        && isValidFriendRequest(incoming(), requestId)
+        && existing().status == 'pending'
+        && existing().toUid == request.auth.uid
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().status in ['accepted', 'rejected']
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(requestId)
+        && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // -------------------------------------------------------------------------
+    // /friendships/{friendshipId}
+    // -------------------------------------------------------------------------
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn() && isValidId(friendshipId)
+        && (existing().userA == request.auth.uid || existing().userB == request.auth.uid);
+      allow list: if isSignedIn()
+        && (request.auth.uid in resource.data.users);
+      allow create: if isVerified() && isValidId(friendshipId)
+        && isValidFriendship(incoming(), friendshipId)
+        && (incoming().userA == request.auth.uid || incoming().userB == request.auth.uid)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(friendshipId)
+        && (existing().userA == request.auth.uid || existing().userB == request.auth.uid);
+    }
+  }
+}
